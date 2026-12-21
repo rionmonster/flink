@@ -1,0 +1,30 @@
+# Temporary: x86 micro benchmarks for FLINK-42016 / FLINK-42017 (byte comparisons). Not for merging.
+name: x86 byte-compare benchmarks
+on:
+  push:
+    branches: [x86-byte-compare-bench]
+  workflow_dispatch:
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: temurin
+          cache: maven
+      - name: Run
+        env:
+          OUT: results-jdk${{ matrix.java }}
+        run: bash bench/run.sh && cat bench/results-jdk${{ matrix.java }}/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-jdk${{ matrix.java }}
+          path: bench/results-jdk${{ matrix.java }}
