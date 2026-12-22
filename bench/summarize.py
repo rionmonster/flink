@@ -18,7 +18,7 @@ for k, v in rows.items():
     cols.setdefault(k[0], set()).update(v)
 print(open(os.path.join(out, 'env.txt')).read())
 for group in sorted(cols):
-    order = [c for c in ['base', 'v32', 'u', 'u32', 'u64', 'u128', 'u256', 't', 't4', 'loop', 'compareUnsigned', 'equals'] if c in cols[group]]
+    order = [c for c in ['base', 'v32', 'u', 'u32', 'u64', 'u128', 'u256', 'h', 'loop', 'compareUnsigned', 'equals'] if c in cols[group]]
     print(f'\n### {group} (ns/op, mean of forks)\n')
     print('| length | diff | ' + ' | '.join(order) + ' |')
     print('|---:|---|' + '---:|' * len(order))

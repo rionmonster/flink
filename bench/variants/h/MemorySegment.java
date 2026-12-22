@@ -1524,9 +1524,21 @@ public final class MemorySegment {
     public int compare(MemorySegment seg2, int offset1, int offset2, int len) {
         final long pos1 = address + offset1;
         final long pos2 = seg2.address + offset2;
+
+        // check the whole range once instead of every word
         if ((offset1 | offset2 | len) >= 0
                 && pos1 <= addressLimit - len
                 && pos2 <= seg2.addressLimit - len) {
+            if (len >= MIN_LENGTH_FOR_ARRAY_COMPARE && !isOffHeap() && !seg2.isOffHeap()) {
+                // heap segments start at index 0 of their array
+                return Arrays.compareUnsigned(
+                        heapMemory,
+                        offset1,
+                        offset1 + len,
+                        seg2.heapMemory,
+                        offset2,
+                        offset2 + len);
+            }
             return compareUnchecked(heapMemory, pos1, seg2.heapMemory, pos2, len);
         } else if (address > addressLimit) {
             throw new IllegalStateException("this memory segment has been freed.");
@@ -1541,24 +1553,32 @@ public final class MemorySegment {
     }
 
     private static int compareUnchecked(Object base1, long pos1, Object base2, long pos2, int len) {
-        if (len >= 8) {
-            // the last word overlaps the one before it if len is not a multiple of 8
-            final int last = len - 8;
-            int i = 0;
-            for (; i < last; i += 8) {
-                final long l1 = UNSAFE.getLong(base1, pos1 + i);
-                final long l2 = UNSAFE.getLong(base2, pos2 + i);
-                if (l1 != l2) {
-                    return compareWords(l1, l2);
-                }
+        int remaining = len;
+        while (remaining >= 8) {
+            final long l1 = UNSAFE.getLong(base1, pos1);
+            final long l2 = UNSAFE.getLong(base2, pos2);
+            if (l1 != l2) {
+                return compareWords(l1, l2);
             }
-            return compareWords(UNSAFE.getLong(base1, pos1 + last), UNSAFE.getLong(base2, pos2 + last));
+            pos1 += 8;
+            pos2 += 8;
+            remaining -= 8;
         }
-        for (int i = 0; i < len; i++) {
-            int cmp = (UNSAFE.getByte(base1, pos1 + i) & 0xff) - (UNSAFE.getByte(base2, pos2 + i) & 0xff);
+        if (remaining > 0 && len >= 8) {
+            // compare the last 8 bytes; the ones before the tail are already known to be equal
+            return compareWords(
+                    UNSAFE.getLong(base1, pos1 + remaining - 8),
+                    UNSAFE.getLong(base2, pos2 + remaining - 8));
+        }
+        while (remaining > 0) {
+            final int cmp =
+                    (UNSAFE.getByte(base1, pos1) & 0xff) - (UNSAFE.getByte(base2, pos2) & 0xff);
             if (cmp != 0) {
                 return cmp;
             }
+            pos1++;
+            pos2++;
+            remaining--;
         }
         return 0;
     }

@@ -23,8 +23,8 @@ run() { # <tag> <variant> <jmh args...>
 }
 JMH="-f 1 -wi 3 -w 500ms -i 5 -r 500ms -p memory=$MEM"
 for i in 1 2 3; do
-  for v in base u128 t t4; do
-    run $MEM-$v-f$i $v MemorySegmentCompareBenchmark $JMH -p length=16,23,64,100,256,1000 -p diff=LAST
+  for v in base u128 h; do
+    run $MEM-$v-f$i $v MemorySegmentCompareBenchmark $JMH -p length=5,16,23,64,100,1000 -p diff=LAST
     run $MEM-$v-first-f$i $v MemorySegmentCompareBenchmark $JMH -p length=16,256 -p diff=FIRST
   done
 done
