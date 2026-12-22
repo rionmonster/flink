@@ -21,14 +21,11 @@ run() { # <tag> <variant> <jmh args...>
   $J "classes/$v:target/classes:$CP" org.openjdk.jmh.Main "$@" -rf json -rff $OUT/$tag.json > $OUT/$tag.txt 2>&1
   echo "$(date +%T) $tag exit $?"
 }
-JMH="-f 1 -wi 3 -w 1s -i 5 -r 1s"
+JMH="-f 1 -wi 3 -w 500ms -i 5 -r 500ms -p memory=$MEM"
 for i in 1 2 3; do
-  for v in base v32 u u32 u64 u128 u256; do
-    run heap-$v-f$i $v MemorySegmentCompareBenchmark $JMH -p memory=heap -p length=16,32,64,128,256,1000 -p diff=FIRST,LAST
+  for v in base u128 t t4; do
+    run $MEM-$v-f$i $v MemorySegmentCompareBenchmark $JMH -p length=16,23,64,100,256,1000 -p diff=LAST
+    run $MEM-$v-first-f$i $v MemorySegmentCompareBenchmark $JMH -p length=16,256 -p diff=FIRST
   done
-  for v in base u u32; do
-    run offheap-$v-f$i $v MemorySegmentCompareBenchmark $JMH -p memory=offheap -p length=16,100,1000 -p diff=FIRST,LAST
-  done
-  run bytearray-f$i base 'ByteArrayCompareBenchmark.(loop|compareUnsigned|equals)' $JMH -p length=16,100,1000 -p diff=FIRST,LAST
 done
 python3 summarize.py $OUT | tee $OUT/summary.md
